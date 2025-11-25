@@ -1,0 +1,17 @@
+weights:
+  w_asr: 50
+  w_acd: 30
+  w_fail: 40
+  w_priority: 10
+windows:
+  short_minutes: 5
+  long_minutes: 60
+  smoothing_alpha: 0.7
+redis:
+  ttl_minutes: 2880  # 48 hours
+fallbacks:
+  default_priority: 0.5
+  retry_limit: 2
+scoring:
+  interval_seconds: 15
+  long_window_weight: 0.3

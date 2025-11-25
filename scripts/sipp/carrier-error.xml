@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE scenario SYSTEM "sipp.dtd">
+<scenario name="Carrier failure pattern">
+  <recv request="INVITE" />
+  <send>
+    <![CDATA[
+SIP/2.0 503 Service Unavailable
+Via: [next_via]
+From: [from]
+To: [to]
+Call-ID: [call_id]
+CSeq: [cseq]
+Retry-After: 5
+Content-Length: 0
+    ]]>
+  </send>
+</scenario>

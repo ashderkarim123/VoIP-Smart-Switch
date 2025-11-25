@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env
+.env.*
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / React
+node_modules/
+dist/
+build/
+yarn.lock
+pnpm-lock.yaml
+npm-debug.log*
+
+# Docker / runtime
+*.log
+logs/
+.docker/
+docker-data/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Generated artifacts
+coverage.xml
+reports/
+*.tgz
+
+# Misc
+.DS_Store

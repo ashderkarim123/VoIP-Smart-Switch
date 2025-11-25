@@ -1,0 +1,133 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: icrs
+      MYSQL_USER: icrs_app
+      MYSQL_PASSWORD: icrs_app_pw
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "3306:3306"
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save '' --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "status"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  rtpengine:
+    image: sipwise/rtpengine:mr11.5
+    command: >-
+      /usr/sbin/rtpengine --interface=pub/0.0.0.0!auto --listen-ng=0.0.0.0:2223
+      --listen-udp=0.0.0.0:49000-50000 --foreground --timeout=60 --tos=184
+      --log-level=6 --pidfile=/var/run/rtpengine.pid
+    ports:
+      - "49000-49100:49000-49100/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "ss -lun | grep 2223"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  scoring-worker:
+    build: ./services/scoring-worker
+    environment:
+      ICRS_KAMAILIO_EVENT_TOKEN: kamailio-secret
+      ICRS_ADMIN_API_KEY: local-admin
+      ICRS_REDIS_URL: redis://redis:6379/0
+      ICRS_RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2f
+      ICRS_SCHEDULER_INTERVAL_SECONDS: 15
+    volumes:
+      - ./services/scoring-worker/config.yaml:/app/config.yaml:ro
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+    ports:
+      - "8080:8080"
+
+  admin-api:
+    build: ./services/admin-api
+    environment:
+      ADMIN_API_MYSQL_HOST: mysql
+      ADMIN_API_MYSQL_USER: icrs_app
+      ADMIN_API_MYSQL_PASSWORD: icrs_app_pw
+      ADMIN_API_MYSQL_DB: icrs
+      ADMIN_API_JWT_SECRET: supersecretjwt
+    depends_on:
+      - mysql
+    ports:
+      - "8081:8081"
+
+  admin-ui:
+    build:
+      context: ./services/admin-ui
+      args:
+        VITE_ADMIN_API_URL: http://admin-api:8081
+    depends_on:
+      - admin-api
+    ports:
+      - "4173:4173"
+
+  kamailio:
+    image: kamailio/kamailio:5.7
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+      - rtpengine
+      - scoring-worker
+    volumes:
+      - ./configs/kamailio/kamailio-poc.cfg:/etc/kamailio/kamailio.cfg:ro
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+    environment:
+      DBURL: mysql://icrs_app:icrs_app_pw@mysql/icrs
+    command: ["kamailio", "-DD", "-E", "-f", "/etc/kamailio/kamailio.cfg"]
+
+  mock-carrier-a:
+    image: drachtio/sipp:latest
+    command: ["/bin/sh", "-c", "sipp -sn uas -p 5062 -m 0 -t u1"]
+    ports:
+      - "5062:5062/udp"
+
+  mock-carrier-b:
+    image: drachtio/sipp:latest
+    volumes:
+      - ./scripts/sipp:/scenarios:ro
+    command: ["/bin/sh", "-c", "sipp -sf /scenarios/carrier-error.xml -p 5064 -m 0 -t u1"]
+    ports:
+      - "5064:5064/udp"
+
+volumes:
+  mysql-data:
