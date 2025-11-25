@@ -1,0 +1,263 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: vicidial-routing-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: vicidial_routing
+      MYSQL_USER: routing_user
+      MYSQL_PASSWORD: routing_pass
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # Redis for metrics storage
+  redis:
+    image: redis:7-alpine
+    container_name: vicidial-routing-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - routing-network
+
+  # RabbitMQ for event pipeline
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: vicidial-routing-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: adminpass
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"  # Management UI
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # Kamailio SIP Proxy
+  kamailio:
+    build:
+      context: ./docker/kamailio
+      dockerfile: Dockerfile
+    container_name: vicidial-routing-kamailio
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./kamailio:/etc/kamailio
+      - kamailio_data:/var/run/kamailio
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5061:5061/tcp"  # TLS
+      - "5061:5061/udp"
+    environment:
+      DB_HOST: mysql
+      DB_NAME: vicidial_routing
+      DB_USER: routing_user
+      DB_PASS: routing_pass
+    healthcheck:
+      test: ["CMD", "kamcmd", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # RTPEngine (media proxy)
+  rtpengine:
+    build:
+      context: ./docker/rtpengine
+      dockerfile: Dockerfile
+    container_name: vicidial-routing-rtpengine
+    privileged: true
+    volumes:
+      - rtpengine_data:/var/run/rtpengine
+    ports:
+      - "10000-20000:10000-20000/udp"
+    environment:
+      INTERFACE: eth0
+    healthcheck:
+      test: ["CMD", "rtpengine-ctl", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # Python Scoring Worker
+  scoring-worker:
+    build:
+      context: ./scoring-worker
+      dockerfile: Dockerfile
+    container_name: vicidial-routing-scoring
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./scoring-worker:/app
+      - ./config:/app/config
+    environment:
+      DB_HOST: mysql
+      DB_NAME: vicidial_routing
+      DB_USER: routing_user
+      DB_PASS: routing_pass
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: admin
+      RABBITMQ_PASS: adminpass
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # Admin API (FastAPI)
+  admin-api:
+    build:
+      context: ./admin-api
+      dockerfile: Dockerfile
+    container_name: vicidial-routing-admin-api
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./admin-api:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: mysql
+      DB_NAME: vicidial_routing
+      DB_USER: routing_user
+      DB_PASS: routing_pass
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-network
+
+  # Admin UI (React)
+  admin-ui:
+    build:
+      context: ./admin-ui
+      dockerfile: Dockerfile
+    container_name: vicidial-routing-admin-ui
+    depends_on:
+      - admin-api
+    ports:
+      - "8080:80"
+    environment:
+      VITE_API_URL: http://localhost:8000
+    networks:
+      - routing-network
+
+  # Mock Carrier (SIPp responder)
+  mock-carrier-a:
+    image: pbertera/sipp:latest
+    container_name: vicidial-routing-mock-carrier-a
+    command: >
+      sh -c "sipp -sn uas -p 5080 -m 1000 -trace_err -trace_msg"
+    ports:
+      - "5080:5080/udp"
+      - "5080:5080/tcp"
+    networks:
+      - routing-network
+
+  mock-carrier-b:
+    image: pbertera/sipp:latest
+    container_name: vicidial-routing-mock-carrier-b
+    command: >
+      sh -c "sipp -sn uas -p 5081 -m 1000 -trace_err -trace_msg"
+    ports:
+      - "5081:5081/udp"
+      - "5081:5081/tcp"
+    networks:
+      - routing-network
+
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: vicidial-routing-prometheus
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - routing-network
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: vicidial-routing-grafana
+    depends_on:
+      - prometheus
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-clock-panel,grafana-simple-json-datasource
+    networks:
+      - routing-network
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  kamailio_data:
+  rtpengine_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  routing-network:
+    driver: bridge

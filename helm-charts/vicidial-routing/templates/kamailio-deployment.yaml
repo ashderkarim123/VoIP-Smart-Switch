@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vicidial-routing.fullname" . }}-kamailio
+  labels:
+    {{- include "vicidial-routing.labels" . | nindent 4 }}
+    component: kamailio
+spec:
+  replicas: {{ .Values.kamailio.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "vicidial-routing.selectorLabels" . | nindent 6 }}
+      component: kamailio
+  template:
+    metadata:
+      labels:
+        {{- include "vicidial-routing.selectorLabels" . | nindent 8 }}
+        component: kamailio
+    spec:
+      containers:
+      - name: kamailio
+        image: "{{ .Values.kamailio.image.repository }}:{{ .Values.kamailio.image.tag }}"
+        imagePullPolicy: {{ .Values.kamailio.image.pullPolicy }}
+        ports:
+        - name: sip-udp
+          containerPort: 5060
+          protocol: UDP
+        - name: sip-tcp
+          containerPort: 5060
+          protocol: TCP
+        - name: sip-tls
+          containerPort: 5061
+          protocol: TCP
+        env:
+        - name: DB_HOST
+          value: "{{ include "vicidial-routing.fullname" . }}-mysql"
+        - name: DB_NAME
+          value: "vicidial_routing"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "vicidial-routing.fullname" . }}-secrets
+              key: mysql-user
+        - name: DB_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "vicidial-routing.fullname" . }}-secrets
+              key: mysql-password
+        resources:
+          {{- toYaml .Values.kamailio.resources | nindent 10 }}
+        livenessProbe:
+          exec:
+            command:
+            - kamcmd
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - kamcmd
+            - ping
+          initialDelaySeconds: 10
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vicidial-routing.fullname" . }}-kamailio
+  labels:
+    {{- include "vicidial-routing.labels" . | nindent 4 }}
+    component: kamailio
+spec:
+  type: {{ .Values.kamailio.service.type }}
+  ports:
+  {{- range .Values.kamailio.service.ports }}
+  - name: {{ .name }}
+    port: {{ .port }}
+    protocol: {{ .protocol }}
+    targetPort: {{ .name }}
+  {{- end }}
+  selector:
+    {{- include "vicidial-routing.selectorLabels" . | nindent 4 }}
+    component: kamailio

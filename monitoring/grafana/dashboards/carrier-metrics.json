@@ -1,0 +1,72 @@
+{
+  "dashboard": {
+    "title": "Carrier Metrics Dashboard",
+    "tags": ["vicidial", "routing", "carriers"],
+    "timezone": "browser",
+    "schemaVersion": 16,
+    "version": 1,
+    "refresh": "30s",
+    "panels": [
+      {
+        "id": 1,
+        "title": "ASR by Carrier",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+        "targets": [
+          {
+            "expr": "carrier_asr{carrier=\"*\"}",
+            "legendFormat": "{{carrier}}"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "title": "ACD by Carrier",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "targets": [
+          {
+            "expr": "carrier_acd{carrier=\"*\"}",
+            "legendFormat": "{{carrier}}"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Fail Rate by Carrier",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+        "targets": [
+          {
+            "expr": "carrier_fail_rate{carrier=\"*\"}",
+            "legendFormat": "{{carrier}}"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Carrier Scores",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+        "targets": [
+          {
+            "expr": "carrier_score{carrier=\"*\"}",
+            "legendFormat": "{{carrier}}"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Calls per Minute",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+        "targets": [
+          {
+            "expr": "rate(carrier_calls_total[1m])",
+            "legendFormat": "{{carrier}}"
+          }
+        ]
+      }
+    ]
+  }
+}

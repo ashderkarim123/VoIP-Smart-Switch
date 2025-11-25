@@ -1,0 +1,212 @@
+# Default values for vicidial-routing
+# This is a YAML-formatted file.
+
+replicaCount: 3
+
+# Kamailio configuration
+kamailio:
+  replicaCount: 3
+  image:
+    repository: kamailio/kamailio
+    tag: "5.7.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "2"
+      memory: "4Gi"
+    limits:
+      cpu: "4"
+      memory: "8Gi"
+  service:
+    type: LoadBalancer
+    ports:
+      - name: sip-udp
+        port: 5060
+        protocol: UDP
+      - name: sip-tcp
+        port: 5060
+        protocol: TCP
+      - name: sip-tls
+        port: 5061
+        protocol: TCP
+
+# RTPEngine configuration
+rtpengine:
+  replicaCount: 3
+  image:
+    repository: rtpengine
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "4"
+      memory: "8Gi"
+    limits:
+      cpu: "8"
+      memory: "16Gi"
+  service:
+    type: ClusterIP
+    ports:
+      - name: rtp
+        port: 10000
+        protocol: UDP
+        nodePort: 30000
+
+# MySQL configuration
+mysql:
+  enabled: true
+  primary:
+    persistence:
+      enabled: true
+      size: 100Gi
+    resources:
+      requests:
+        cpu: "2"
+        memory: "8Gi"
+      limits:
+        cpu: "4"
+        memory: "16Gi"
+  replica:
+    replicaCount: 1
+    persistence:
+      enabled: true
+      size: 100Gi
+    resources:
+      requests:
+        cpu: "1"
+        memory: "4Gi"
+      limits:
+        cpu: "2"
+        memory: "8Gi"
+
+# Redis configuration
+redis:
+  enabled: true
+  cluster:
+    enabled: true
+    nodes: 3
+  resources:
+    requests:
+      cpu: "1"
+      memory: "4Gi"
+    limits:
+      cpu: "2"
+      memory: "8Gi"
+  persistence:
+    enabled: true
+    size: 50Gi
+
+# RabbitMQ configuration
+rabbitmq:
+  enabled: true
+  replicaCount: 3
+  persistence:
+    enabled: true
+    size: 20Gi
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "2Gi"
+    limits:
+      cpu: "1"
+      memory: "4Gi"
+
+# Scoring Worker configuration
+scoringWorker:
+  replicaCount: 2
+  image:
+    repository: vicidial-routing-scoring-worker
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "1"
+      memory: "2Gi"
+  config:
+    scoreUpdateInterval: 60
+
+# Admin API configuration
+adminApi:
+  replicaCount: 2
+  image:
+    repository: vicidial-routing-admin-api
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "512Mi"
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+  service:
+    type: ClusterIP
+    port: 8000
+
+# Admin UI configuration
+adminUi:
+  enabled: true
+  image:
+    repository: vicidial-routing-admin-ui
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "200m"
+      memory: "512Mi"
+  service:
+    type: ClusterIP
+    port: 80
+
+# Prometheus configuration
+prometheus:
+  enabled: true
+  server:
+    persistentVolume:
+      size: 50Gi
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "2Gi"
+      limits:
+        cpu: "1"
+        memory: "4Gi"
+
+# Grafana configuration
+grafana:
+  enabled: true
+  adminUser: admin
+  adminPassword: admin
+  persistence:
+    enabled: true
+    size: 10Gi
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "200m"
+      memory: "512Mi"
+
+# Secrets configuration (use external secret management in production)
+secrets:
+  mysqlRootPassword: "CHANGE_ME"
+  mysqlUser: "routing_user"
+  mysqlPassword: "CHANGE_ME"
+  rabbitmqUser: "admin"
+  rabbitmqPassword: "CHANGE_ME"
+
+# Pod Disruption Budgets
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# ServiceMonitor for Prometheus Operator (if using)
+serviceMonitor:
+  enabled: false

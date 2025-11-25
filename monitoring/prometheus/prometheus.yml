@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'vicidial-routing'
+    environment: 'poc'
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Kamailio metrics (if kamailio_exporter is available)
+  - job_name: 'kamailio'
+    static_configs:
+      - targets: ['kamailio:5060']
+    metrics_path: '/stats'
+
+  # MySQL exporter
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['mysql-exporter:9104']
+
+  # Redis exporter
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+
+  # RabbitMQ metrics
+  - job_name: 'rabbitmq'
+    static_configs:
+      - targets: ['rabbitmq:15692']
+
+  # Scoring Worker metrics
+  - job_name: 'scoring-worker'
+    static_configs:
+      - targets: ['scoring-worker:8001']
+    metrics_path: '/metrics'
+
+  # Admin API metrics
+  - job_name: 'admin-api'
+    static_configs:
+      - targets: ['admin-api:8000']
+    metrics_path: '/metrics'

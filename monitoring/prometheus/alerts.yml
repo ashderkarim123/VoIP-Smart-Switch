@@ -1,0 +1,48 @@
+groups:
+  - name: carrier_alerts
+    interval: 30s
+    rules:
+      - alert: HighFailRate
+        expr: carrier_fail_rate > 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Carrier {{ $labels.carrier }} has high fail rate"
+          description: "Fail rate is {{ $value | humanizePercentage }} for carrier {{ $labels.carrier }}"
+
+      - alert: LowASR
+        expr: carrier_asr < 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Carrier {{ $labels.carrier }} has low ASR"
+          description: "ASR is {{ $value | humanizePercentage }} for carrier {{ $labels.carrier }}"
+
+      - alert: ScoringWorkerDown
+        expr: up{job="scoring-worker"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scoring worker is down"
+          description: "Scoring worker has been down for more than 1 minute"
+
+      - alert: RabbitMQBacklog
+        expr: rabbitmq_queue_messages_ready > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RabbitMQ queue backlog is high"
+          description: "Queue {{ $labels.queue }} has {{ $value }} messages"
+
+      - alert: HighRoutingLatency
+        expr: routing_decision_latency_ms > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High routing decision latency"
+          description: "Routing latency is {{ $value }}ms"

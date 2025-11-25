@@ -1,0 +1,31 @@
+# Scoring Worker Configuration
+
+scoring:
+  # Weights for score computation
+  weights:
+    asr: 50      # Answer Seizure Ratio weight
+    acd: 30      # Average Call Duration weight
+    fail: 40     # Fail rate penalty weight (subtracted)
+    priority: 10 # Priority weight
+  
+  # Time windows for metrics aggregation (in minutes)
+  windows:
+    short_minutes: 5      # Short-term window
+    medium_minutes: 60    # Medium-term window (used for scoring)
+    long_minutes: 1440    # Long-term window (24 hours)
+  
+  # Exponential Moving Average smoothing
+  smoothing:
+    enabled: true
+    alpha: 0.3  # Smoothing factor (0-1), higher = more weight to new values
+
+# Circuit breaker configuration
+circuit_breaker:
+  fail_threshold: 0.3      # Fail rate threshold (30%)
+  window_minutes: 5        # Window to check fail rate
+  cooldown_minutes: 10     # Cooldown period before re-enable
+
+# Billing protection
+billing:
+  daily_cap_enabled: true
+  rate_limit_per_minute: 100
