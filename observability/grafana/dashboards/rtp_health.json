@@ -1,0 +1,31 @@
+{
+  "title": "RTP Health",
+  "uid": "rtp-health",
+  "schemaVersion": 38,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Active RTP Sessions",
+      "targets": [
+        { "expr": "rtpengine_active_sessions", "legendFormat": "active" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Packet Loss %",
+      "targets": [
+        { "expr": "rtpengine_packet_loss_percent", "legendFormat": "{{node}}" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Jitter (ms)",
+      "targets": [
+        { "expr": "rtpengine_jitter_ms", "legendFormat": "{{node}}" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    }
+  ]
+}

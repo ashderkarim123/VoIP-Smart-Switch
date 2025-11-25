@@ -1,0 +1,23 @@
+{
+  "title": "Failover Events",
+  "uid": "failover-events",
+  "schemaVersion": 38,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Failover Count (5m)",
+      "targets": [
+        { "expr": "sum(increase(carrier_failovers_total[5m]))" }
+      ],
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Failover Rate",
+      "targets": [
+        { "expr": "increase(carrier_failovers_total[1m])", "legendFormat": "{{carrier}}" }
+      ],
+      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 0 }
+    }
+  ]
+}

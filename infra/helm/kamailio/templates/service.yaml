@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kamailio.fullname" . }}
+  labels:
+    app: {{ include "kamailio.name" . }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: sip-udp
+      port: {{ .Values.service.udpPort }}
+      protocol: UDP
+      targetPort: 5060
+    - name: sip-tls
+      port: {{ .Values.service.tlsPort }}
+      protocol: TCP
+      targetPort: 5061
+  selector:
+    app: {{ include "kamailio.name" . }}

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Arial, sans-serif">
+  <defs>
+    <style>
+      .box { fill: #f5f5f5; stroke: #4a4a4a; stroke-width: 2; rx: 8; ry: 8; }
+      .title { font-size: 18px; font-weight: bold; }
+      .label { font-size: 14px; }
+      .arrow { stroke: #2d6cdf; stroke-width: 2; marker-end: url(#arrowhead); fill: none; }
+      .group { fill: #e1ecff; stroke: #2d6cdf; stroke-width: 2; rx: 12; ry: 12; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2d6cdf"/>
+    </marker>
+  </defs>
+
+  <!-- Vicidial -->
+  <rect class="box" x="40" y="80" width="200" height="120"/>
+  <text class="title" x="140" y="120" text-anchor="middle">Vicidial</text>
+  <text class="label" x="140" y="150" text-anchor="middle">Predictive Dialer Farm</text>
+  <text class="label" x="140" y="175" text-anchor="middle">SIP UDP/TCP/TLS</text>
+
+  <!-- Kamailio Cluster -->
+  <rect class="group" x="290" y="40" width="260" height="200"/>
+  <text class="title" x="420" y="80" text-anchor="middle">Kamailio SBC Cluster</text>
+  <text class="label" x="420" y="110" text-anchor="middle">Dispatcher + Failover</text>
+  <text class="label" x="420" y="135" text-anchor="middle">TLS/SRTP, ACLs</text>
+  <text class="label" x="420" y="160" text-anchor="middle">&lt;50ms routing</text>
+
+  <!-- RTPEngine -->
+  <rect class="group" x="590" y="40" width="220" height="200"/>
+  <text class="title" x="700" y="80" text-anchor="middle">RTPEngine Pool</text>
+  <text class="label" x="700" y="110" text-anchor="middle">Media proxy + NAT</text>
+  <text class="label" x="700" y="135" text-anchor="middle">DSCP, Jitter buffer</text>
+
+  <!-- SIP Carriers -->
+  <rect class="box" x="850" y="60" width="300" height="240"/>
+  <text class="title" x="1000" y="100" text-anchor="middle">SIP Carriers</text>
+  <text class="label" x="1000" y="130" text-anchor="middle">Multiple POPs / Trunks</text>
+  <text class="label" x="1000" y="155" text-anchor="middle">Geo / QoS aware</text>
+  <text class="label" x="1000" y="180" text-anchor="middle">TLS/SRTP capable</text>
+
+  <!-- Metrics backend -->
+  <rect class="group" x="70" y="320" width="330" height="240"/>
+  <text class="title" x="235" y="360" text-anchor="middle">Metrics & Persistence</text>
+  <text class="label" x="235" y="390" text-anchor="middle">MySQL Primary + Replica</text>
+  <text class="label" x="235" y="415" text-anchor="middle">Redis Cluster (minute buckets)</text>
+  <text class="label" x="235" y="440" text-anchor="middle">Vault-sealed secrets</text>
+
+  <!-- Event Pipeline -->
+  <rect class="group" x="440" y="300" width="240" height="220"/>
+  <text class="title" x="560" y="340" text-anchor="middle">RabbitMQ / Kafka</text>
+  <text class="label" x="560" y="370" text-anchor="middle">Quorum queues</text>
+  <text class="label" x="560" y="395" text-anchor="middle">Per-call events</text>
+
+  <!-- Scoring Worker -->
+  <rect class="group" x="720" y="300" width="220" height="220"/>
+  <text class="title" x="830" y="340" text-anchor="middle">Scoring Worker</text>
+  <text class="label" x="830" y="370" text-anchor="middle">Python + FastAPI</text>
+  <text class="label" x="830" y="395" text-anchor="middle">EMA scoring, circuit breakers</text>
+  <text class="label" x="830" y="420" text-anchor="middle">Writes dispatcher flags</text>
+
+  <!-- Admin API/UI -->
+  <rect class="group" x="960" y="320" width="200" height="240"/>
+  <text class="title" x="1060" y="360" text-anchor="middle">Admin API/UI</text>
+  <text class="label" x="1060" y="390" text-anchor="middle">Carrier management</text>
+  <text class="label" x="1060" y="415" text-anchor="middle">RBAC + Audit logs</text>
+  <text class="label" x="1060" y="440" text-anchor="middle">Overrides & Caps</text>
+
+  <!-- Observability -->
+  <rect class="group" x="400" y="560" width="460" height="170"/>
+  <text class="title" x="630" y="600" text-anchor="middle">Observability</text>
+  <text class="label" x="630" y="630" text-anchor="middle">Prometheus, Grafana, Alertmanager</text>
+  <text class="label" x="630" y="655" text-anchor="middle">EFK pipeline, Traces</text>
+  <text class="label" x="630" y="680" text-anchor="middle">Carrier dashboards & alerts</text>
+
+  <!-- Arrows -->
+  <line class="arrow" x1="240" y1="140" x2="290" y2="140"/>
+  <line class="arrow" x1="550" y1="140" x2="590" y2="140"/>
+  <line class="arrow" x1="810" y1="140" x2="850" y2="140"/>
+  <line class="arrow" x1="420" y1="240" x2="560" y2="300"/>
+  <line class="arrow" x1="560" y1="520" x2="560" y2="560"/>
+  <line class="arrow" x1="560" y1="300" x2="720" y2="360"/>
+  <line class="arrow" x1="830" y1="300" x2="830" y2="240"/>
+  <line class="arrow" x1="830" y1="520" x2="830" y2="560"/>
+  <line class="arrow" x1="830" y1="410" x2="960" y2="410"/>
+  <line class="arrow" x1="400" y1="420" x2="440" y2="420"/>
+  <line class="arrow" x1="290" y1="200" x2="230" y2="320"/>
+</svg>

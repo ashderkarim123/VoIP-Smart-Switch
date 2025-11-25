@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kamailio.fullname" . }}
+  labels:
+    app: {{ include "kamailio.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "kamailio.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "kamailio.name" . }}
+    spec:
+      containers:
+        - name: kamailio
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: DBURL
+              value: {{ .Values.env.DB_URL | quote }}
+            - name: RABBIT_URL
+              value: {{ .Values.env.RABBIT_URL | quote }}
+          ports:
+            - containerPort: 5060
+              protocol: UDP
+            - containerPort: 5061
+              protocol: TCP
+          volumeMounts:
+            - name: kamailio-config
+              mountPath: /etc/kamailio/kamailio.cfg
+              subPath: kamailio.cfg
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: kamailio-config
+          configMap:
+            name: {{ include "kamailio.fullname" . }}-config

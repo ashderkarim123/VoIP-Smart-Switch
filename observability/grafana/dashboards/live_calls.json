@@ -1,0 +1,31 @@
+{
+  "title": "Live Calls Overview",
+  "uid": "live-calls",
+  "schemaVersion": 38,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Events / min",
+      "targets": [
+        { "expr": "sum(increase(carrier_events_total[1m]))" }
+      ],
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Calls per second",
+      "targets": [
+        { "expr": "sum by (carrier_id) (rate(carrier_events_total[1m]))", "legendFormat": "{{carrier_id}}" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Routing decision latency",
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(routing_time_ms_bucket[5m])) by (le))" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    }
+  ]
+}

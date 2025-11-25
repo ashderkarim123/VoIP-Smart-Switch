@@ -1,0 +1,14 @@
+elasticsearch:
+  replicas: 3
+  volumeClaimTemplate:
+    resources:
+      requests:
+        storage: 200Gi
+kibana:
+  replicas: 1
+fluentbit:
+  extraFilters: |
+    [FILTER]
+        Name   rewrite_tag
+        Match  kube.*
+        Rule   carrier failover carrier.failover true

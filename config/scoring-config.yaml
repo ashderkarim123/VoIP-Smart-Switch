@@ -1,0 +1,28 @@
+redis:
+  url: ${SCORING_REDIS_URL:-redis://redis:6379/0}
+  bucket_ttl_seconds: 259200   # 3 days
+mysql:
+  dsn: ${SCORING_MYSQL_DSN:-mysql+aiomysql://icr:icrpass@mysql:3306/icr}
+rabbitmq:
+  url: ${SCORING_RABBIT_URL:-amqp://icr:icrpass@rabbitmq:5672/}
+  queue: call-events
+  prefetch: 10
+windows:
+  short_minutes: 5
+  long_minutes: 60
+  alpha: 0.7
+weights:
+  w_asr: 50
+  w_acd: 30
+  w_fail: 40
+  w_priority: 10
+circuit_breaker:
+  fail_rate_threshold: 0.35
+  min_attempts: 20
+  cooldown_minutes: 5
+api:
+  host: 0.0.0.0
+  port: 8080
+  auth_token: changeme
+overrides:
+  default_campaign: global

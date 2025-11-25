@@ -1,0 +1,22 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/company/scoring-worker
+  tag: "0.1.0"
+env:
+  - name: SCORING_CONFIG
+    value: /config/scoring-config.yaml
+volumeMounts:
+  configMap:
+    name: scoring-config
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "1000m"
+    memory: "1Gi"
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 60

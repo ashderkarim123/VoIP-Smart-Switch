@@ -1,0 +1,16 @@
+server:
+  persistentVolume:
+    enabled: true
+    size: 50Gi
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+additionalScrapeConfigs:
+  - job_name: kamailio
+    static_configs:
+      - targets:
+          - kamailio.voice.svc.cluster.local:9901

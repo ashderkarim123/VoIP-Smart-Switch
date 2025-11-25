@@ -1,0 +1,25 @@
+daemonSet:
+  enabled: true
+
+image:
+  repository: sipwise/rtpengine
+  tag: mr11.5.1
+
+listenPort: 22222
+
+resources:
+  requests:
+    cpu: "2000m"
+    memory: "4Gi"
+  limits:
+    cpu: "4000m"
+    memory: "8Gi"
+
+sysctls:
+  - name: net.core.rmem_max
+    value: "25165824"
+  - name: net.core.wmem_max
+    value: "25165824"
+
+nodeSelector:
+  kubernetes.io/os: linux

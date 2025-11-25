@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: kamailio
+    static_configs:
+      - targets: ["kamailio:9901"]
+
+  - job_name: scoring_worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["scoring-worker:8080"]
+
+  - job_name: admin_api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["admin-api:8080"]
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["rabbitmq:15692"]

@@ -1,0 +1,28 @@
+replicaCount: 3
+
+image:
+  repository: ghcr.io/company/kamailio
+  tag: "5.7.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  udpPort: 5060
+  tlsPort: 5061
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "1Gi"
+  limits:
+    cpu: "2000m"
+    memory: "4Gi"
+
+env:
+  DB_URL: mysql://icr:icrpass@mysql/icr
+  RABBIT_URL: amqp://icr:icrpass@rabbitmq:5672/
+
+config:
+  kamailioCfg: |
+    #!KAMAILIO
+    # (trimmed) include from docker/kamailio/kamailio.cfg

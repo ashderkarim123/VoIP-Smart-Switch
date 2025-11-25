@@ -1,0 +1,45 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Carrier ASR/ACD/fail rate comparison and dispatcher flags",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "ASR by Carrier",
+      "targets": [
+        {
+          "expr": "carrier_asr{job=\"scoring_worker\"}",
+          "legendFormat": "{{carrier}}"
+        }
+      ],
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Fail Rate by Carrier",
+      "targets": [
+        {
+          "expr": "carrier_fail_rate{job=\"scoring_worker\"}",
+          "legendFormat": "{{carrier}}"
+        }
+      ],
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "bargauge",
+      "title": "Dispatcher Flags",
+      "targets": [
+        {
+          "expr": "dispatcher_flags{job=\"scoring_worker\"}",
+          "legendFormat": "{{carrier}}"
+        }
+      ],
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 }
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "title": "Carrier Comparison",
+  "uid": "carrier-comparison"
+}

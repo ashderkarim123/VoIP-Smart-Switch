@@ -1,0 +1,31 @@
+groups:
+  - name: carrier-quality
+    rules:
+      - alert: ASRDrop
+        expr: avg_over_time(carrier_asr[5m]) < 0.35
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          description: "Carrier ASR dropped below 35% for 5 minutes."
+          summary: "ASR drop detected"
+
+      - alert: FailRateSpike
+        expr: avg_over_time(carrier_fail_rate[5m]) > 0.4
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          description: "Carrier fail rate above 40%."
+          summary: "Fail rate spike"
+
+  - name: infra-latency
+    rules:
+      - alert: ScoringLag
+        expr: histogram_quantile(0.9, sum(rate(score_compute_seconds_bucket[5m])) by (le)) > 2
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          description: "Scoring worker compute time exceeded 2s."
+          summary: "Scoring worker lag"

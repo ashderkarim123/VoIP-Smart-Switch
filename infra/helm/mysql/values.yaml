@@ -1,0 +1,19 @@
+architecture: replication
+auth:
+  rootPassword: "${MYSQL_ROOT_PASSWORD}"
+  database: icr
+  username: icr
+  password: "${MYSQL_PASSWORD}"
+primary:
+  persistence:
+    size: 100Gi
+  resources:
+    requests:
+      cpu: "2000m"
+      memory: "4Gi"
+replica:
+  replicaCount: 1
+  persistence:
+    size: 100Gi
+metrics:
+  enabled: true
