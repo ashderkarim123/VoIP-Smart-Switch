@@ -1,0 +1,277 @@
+version: '3.8'
+
+services:
+  # MySQL Database for configuration and metrics
+  mysql:
+    image: mysql:8.0
+    container_name: routing-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_123
+      MYSQL_DATABASE: routing_switch
+      MYSQL_USER: routing_user
+      MYSQL_PASSWORD: routing_pass_123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing_network
+
+  # Redis for real-time metrics and minute buckets
+  redis:
+    image: redis:7-alpine
+    container_name: routing-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing_network
+
+  # RabbitMQ for event streaming
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: routing-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin123
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing_network
+
+  # Kamailio SIP Proxy
+  kamailio:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.kamailio
+    container_name: routing-kamailio
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5061:5061/tcp"  # TLS
+      - "8080:8080"      # HTTP API
+    volumes:
+      - ./config/kamailio/kamailio.cfg:/etc/kamailio/kamailio.cfg
+      - ./config/kamailio/kamctlrc:/etc/kamailio/kamctlrc
+    environment:
+      SIP_DOMAIN: routing.local
+      MYSQL_HOST: mysql
+      MYSQL_USER: routing_user
+      MYSQL_PASSWORD: routing_pass_123
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+    networks:
+      - routing_network
+    restart: unless-stopped
+
+  # RTPEngine for media handling
+  rtpengine:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.rtpengine
+    container_name: routing-rtpengine
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./config/rtpengine/rtpengine.conf:/etc/rtpengine/rtpengine.conf
+    environment:
+      INTERFACE: eth0
+      LISTEN_NG: 2223
+    restart: unless-stopped
+
+  # Python Scoring Worker
+  scoring_worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.scoring
+    container_name: routing-scoring
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: routing_user
+      MYSQL_PASSWORD: routing_pass_123
+      MYSQL_DATABASE: routing_switch
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: admin
+      RABBITMQ_PASS: admin123
+      SCORING_INTERVAL: 30
+      LOG_LEVEL: INFO
+    volumes:
+      - ./src/scoring_worker:/app
+      - ./config/scoring/config.yaml:/app/config.yaml
+    networks:
+      - routing_network
+    restart: unless-stopped
+
+  # Admin API (FastAPI)
+  admin_api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.admin_api
+    container_name: routing-admin-api
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: routing_user
+      MYSQL_PASSWORD: routing_pass_123
+      MYSQL_DATABASE: routing_switch
+      REDIS_HOST: redis
+      SECRET_KEY: dev_secret_key_change_in_production
+      CORS_ORIGINS: http://localhost:3000
+    volumes:
+      - ./src/admin_api:/app
+    networks:
+      - routing_network
+    restart: unless-stopped
+
+  # Admin UI (React)
+  admin_ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.admin_ui
+    container_name: routing-admin-ui
+    depends_on:
+      - admin_api
+    ports:
+      - "3000:80"
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+    volumes:
+      - ./src/admin_ui:/app
+    networks:
+      - routing_network
+
+  # Mock SIP Carrier 1 (SIPp)
+  carrier1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sipp
+    container_name: routing-carrier1
+    command: ["-sn", "uas", "-p", "5070", "-aa", "-d", "5000", "-rsa", "kamailio:5060"]
+    environment:
+      CARRIER_ID: carrier1
+      ASR_RATE: "60"
+      ACD_SECONDS: "120"
+    networks:
+      - routing_network
+
+  # Mock SIP Carrier 2 (SIPp)
+  carrier2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sipp
+    container_name: routing-carrier2
+    command: ["-sn", "uas", "-p", "5071", "-aa", "-d", "3000", "-rsa", "kamailio:5060"]
+    environment:
+      CARRIER_ID: carrier2
+      ASR_RATE: "40"
+      ACD_SECONDS: "90"
+    networks:
+      - routing_network
+
+  # Mock Vicidial Client (SIPp)
+  vicidial_mock:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sipp
+    container_name: routing-vicidial
+    command: ["-sn", "uac", "-r", "10", "-rp", "1000", "-m", "100", "kamailio:5060"]
+    depends_on:
+      - kamailio
+    networks:
+      - routing_network
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: routing-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - routing_network
+    restart: unless-stopped
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: routing-grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: redis-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - routing_network
+    restart: unless-stopped
+
+networks:
+  routing_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:

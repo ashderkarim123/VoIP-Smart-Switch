@@ -1,0 +1,46 @@
+FROM debian:bullseye-slim
+
+# Install dependencies and Kamailio
+RUN apt-get update && apt-get install -y \
+    wget \
+    gnupg2 \
+    lsb-release \
+    ca-certificates \
+    && wget -O- https://deb.kamailio.org/kamailiodebkey.gpg | apt-key add - \
+    && echo "deb http://deb.kamailio.org/kamailio57 $(lsb_release -sc) main" > /etc/apt/sources.list.d/kamailio.list \
+    && apt-get update && apt-get install -y \
+    kamailio \
+    kamailio-mysql-modules \
+    kamailio-redis-modules \
+    kamailio-json-modules \
+    kamailio-utils-modules \
+    kamailio-tls-modules \
+    kamailio-websocket-modules \
+    kamailio-presence-modules \
+    kamailio-rabbitmq-modules \
+    kamailio-http-async-modules \
+    net-tools \
+    netcat \
+    curl \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create necessary directories
+RUN mkdir -p /var/run/kamailio \
+    && mkdir -p /etc/kamailio \
+    && mkdir -p /var/log/kamailio
+
+# Copy configuration files
+COPY config/kamailio/kamailio.cfg /etc/kamailio/kamailio.cfg
+COPY config/kamailio/kamctlrc /etc/kamailio/kamctlrc
+
+# Copy entrypoint script
+COPY docker/kamailio-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Expose SIP ports
+EXPOSE 5060/udp 5060/tcp 5061/tcp 8080/tcp
+
+# Set entrypoint
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["kamailio", "-DD", "-E", "-e", "-m", "256", "-M", "64"]

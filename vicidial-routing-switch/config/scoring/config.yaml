@@ -1,0 +1,57 @@
+# Scoring Worker Configuration
+
+# Scoring parameters
+scoring:
+  # Time windows for metric calculation
+  windows:
+    - "1min"
+    - "5min"
+    - "15min"
+    - "60min"
+  
+  # Scoring weights (higher = more important)
+  weights:
+    asr: 50.0        # Answer Seizure Ratio weight
+    acd: 30.0        # Average Call Duration weight
+    fail: 40.0       # Failure rate weight (negative impact)
+    priority: 10.0   # Carrier priority weight
+  
+  # EMA smoothing parameters
+  smoothing:
+    enabled: true
+    alpha: 0.3       # Weight for new values (0-1, higher = more reactive)
+
+# Circuit breaker configuration
+circuit_breaker:
+  enabled: true
+  failure_threshold: 5        # Number of failures to open circuit
+  recovery_timeout: 60        # Seconds before trying half-open
+  success_threshold: 3        # Successes needed to close circuit
+  
+# Thresholds for alerts
+thresholds:
+  asr:
+    warning: 0.3             # ASR below this triggers warning
+    critical: 0.2            # ASR below this triggers critical alert
+  fail_rate:
+    warning: 0.3             # Fail rate above this triggers warning
+    critical: 0.5            # Fail rate above this triggers critical
+  acd:
+    min_acceptable: 30       # Minimum acceptable ACD in seconds
+
+# Performance tuning
+performance:
+  batch_size: 100            # Events to process in batch
+  redis_pipeline_size: 50    # Redis pipeline size
+  mysql_batch_size: 20       # MySQL batch insert size
+  
+# Logging configuration
+logging:
+  level: INFO
+  format: json
+  
+# Monitoring
+monitoring:
+  metrics_enabled: true
+  metrics_port: 8001
+  health_check_interval: 30  # seconds

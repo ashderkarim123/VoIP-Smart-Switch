@@ -1,0 +1,30 @@
+# Kamailio control tool configuration
+
+# SIP domain
+SIP_DOMAIN=routing.local
+
+# Database configuration
+DBENGINE=MYSQL
+DBHOST=MYSQL_HOST
+DBNAME=routing_switch
+DBRWUSER=routing_user
+DBRWPW=routing_pass_123
+DBROUSER=routing_user
+DBROPW=routing_pass_123
+
+# Database aliases
+DBACCESSHOST=MYSQL_HOST
+DBROOTUSER=root
+
+# Control settings
+CTLENGINE=JSONRPC
+JSONRPC_URL=http://localhost:8080/RPC
+
+# Installation settings
+INSTALL_EXTRA_TABLES=yes
+INSTALL_PRESENCE_TABLES=yes
+INSTALL_DBUID_TABLES=yes
+
+# Runtime settings
+STARTOPTIONS=""
+PID_FILE=/var/run/kamailio/kamailio.pid

@@ -1,0 +1,26 @@
+FROM alpine:3.18
+
+# Install SIPp and dependencies
+RUN apk add --no-cache \
+    sipp \
+    bash \
+    curl \
+    net-tools \
+    tcpdump
+
+# Create scenarios directory
+RUN mkdir -p /scenarios /pcap
+
+# Copy SIPp scenarios
+COPY docker/sipp/*.xml /scenarios/
+COPY docker/sipp/*.csv /scenarios/
+
+# Copy entrypoint script
+COPY docker/sipp-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Working directory
+WORKDIR /scenarios
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["sipp"]

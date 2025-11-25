@@ -1,0 +1,175 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "carrier-performance",
+    "title": "Carrier Performance Dashboard",
+    "tags": ["routing", "carriers", "performance"],
+    "timezone": "browser",
+    "schemaVersion": 30,
+    "version": 1,
+    "refresh": "5s",
+    "panels": [
+      {
+        "id": 1,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "type": "graph",
+        "title": "Carrier ASR (Answer Seizure Ratio)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "scoring_current_carrier_asr",
+            "legendFormat": "{{carrier_name}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "format": "percentunit", "min": 0, "max": 1 },
+          { "format": "short" }
+        ]
+      },
+      {
+        "id": 2,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "type": "graph",
+        "title": "Carrier ACD (Average Call Duration)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "scoring_current_carrier_acd",
+            "legendFormat": "{{carrier_name}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "format": "s", "min": 0 },
+          { "format": "short" }
+        ]
+      },
+      {
+        "id": 3,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "type": "graph",
+        "title": "Carrier Fail Rate",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "scoring_current_carrier_fail_rate",
+            "legendFormat": "{{carrier_name}}",
+            "refId": "A"
+          }
+        ],
+        "alert": {
+          "name": "High Fail Rate",
+          "conditions": [
+            {
+              "evaluator": { "params": [0.5], "type": "gt" },
+              "operator": { "type": "and" },
+              "query": { "params": ["A", "5m", "now"] },
+              "reducer": { "params": [], "type": "avg" },
+              "type": "query"
+            }
+          ]
+        },
+        "yaxes": [
+          { "format": "percentunit", "min": 0, "max": 1 },
+          { "format": "short" }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "type": "graph",
+        "title": "Carrier Scores",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "scoring_current_carrier_score",
+            "legendFormat": "{{carrier_name}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "format": "short", "min": 0, "max": 100 },
+          { "format": "short" }
+        ]
+      },
+      {
+        "id": 5,
+        "gridPos": { "h": 6, "w": 8, "x": 0, "y": 16 },
+        "type": "stat",
+        "title": "Total Calls Today",
+        "datasource": "MySQL",
+        "targets": [
+          {
+            "rawSql": "SELECT COUNT(*) FROM call_events WHERE DATE(start_ts) = CURDATE()",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "green" },
+                { "value": 10000, "color": "yellow" },
+                { "value": 50000, "color": "red" }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 6,
+        "gridPos": { "h": 6, "w": 8, "x": 8, "y": 16 },
+        "type": "gauge",
+        "title": "Overall ASR",
+        "datasource": "MySQL",
+        "targets": [
+          {
+            "rawSql": "SELECT AVG(asr) FROM carrier_metrics WHERE window_type='5min' AND window_start >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "red" },
+                { "value": 0.3, "color": "yellow" },
+                { "value": 0.5, "color": "green" }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 7,
+        "gridPos": { "h": 6, "w": 8, "x": 16, "y": 16 },
+        "type": "table",
+        "title": "Circuit Breaker Status",
+        "datasource": "MySQL",
+        "targets": [
+          {
+            "rawSql": "SELECT c.name, cb.status, cb.failure_count, cb.opened_at FROM circuit_breaker_status cb JOIN carriers c ON cb.carrier_id = c.id WHERE cb.status != 'closed'",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+        "type": "logs",
+        "title": "Recent Failover Events",
+        "datasource": "MySQL",
+        "targets": [
+          {
+            "rawSql": "SELECT fe.*, c1.name as original_carrier, c2.name as failover_carrier FROM failover_events fe LEFT JOIN carriers c1 ON fe.original_carrier_id = c1.id LEFT JOIN carriers c2 ON fe.failover_carrier_id = c2.id ORDER BY fe.created_at DESC LIMIT 20",
+            "refId": "A"
+          }
+        ]
+      }
+    ]
+  }
+}
