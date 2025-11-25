@@ -1,0 +1,338 @@
+# Default values for routing-switch Helm chart
+
+# Global settings
+global:
+  namespace: routing
+  domain: routing.company.com
+  storageClass: standard
+  imagePullPolicy: IfNotPresent
+
+# Kamailio SIP routing
+kamailio:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: routing-switch/kamailio
+    tag: "1.0.0"
+  
+  resources:
+    requests:
+      cpu: 2000m
+      memory: 4Gi
+    limits:
+      cpu: 4000m
+      memory: 8Gi
+  
+  service:
+    type: LoadBalancer
+    sipUdpPort: 5060
+    sipTcpPort: 5060
+    sipTlsPort: 5061
+    annotations: {}
+  
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  
+  autoscaling:
+    enabled: false
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# RTPEngine media proxy
+rtpengine:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: routing-switch/rtpengine
+    tag: "1.0.0"
+  
+  resources:
+    requests:
+      cpu: 4000m
+      memory: 8Gi
+    limits:
+      cpu: 8000m
+      memory: 16Gi
+  
+  service:
+    type: LoadBalancer
+    ngPort: 22222
+    rtpPortMin: 30000
+    rtpPortMax: 30100
+  
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+
+# MySQL database
+mysql:
+  enabled: true
+  primary:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 2000m
+        memory: 8Gi
+      limits:
+        cpu: 4000m
+        memory: 16Gi
+    persistence:
+      enabled: true
+      size: 100Gi
+      storageClass: fast-ssd
+  
+  replica:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 2000m
+        memory: 8Gi
+      limits:
+        cpu: 4000m
+        memory: 16Gi
+    persistence:
+      enabled: true
+      size: 100Gi
+  
+  auth:
+    rootPassword: "changeme"
+    database: routing
+    username: routing
+    password: "changeme"
+  
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"
+    retention: 7
+
+# Redis cache
+redis:
+  enabled: true
+  architecture: replication
+  master:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 4Gi
+      limits:
+        cpu: 2000m
+        memory: 8Gi
+    persistence:
+      enabled: true
+      size: 50Gi
+  
+  replica:
+    replicaCount: 2
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 4Gi
+      limits:
+        cpu: 2000m
+        memory: 8Gi
+
+# RabbitMQ message queue
+rabbitmq:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: rabbitmq
+    tag: "3.12-management"
+  
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  
+  auth:
+    username: routing
+    password: "changeme"
+  
+  persistence:
+    enabled: true
+    size: 20Gi
+  
+  clustering:
+    enabled: true
+
+# Scoring worker
+scoringWorker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: routing-switch/scoring-worker
+    tag: "1.0.0"
+  
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  
+  config:
+    scoringIntervalSeconds: 30
+    metricsRetentionHours: 168
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+# Admin API
+adminApi:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: routing-switch/admin-api
+    tag: "1.0.0"
+  
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  
+  service:
+    type: ClusterIP
+    port: 8000
+  
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: admin-api.routing.company.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: admin-api-tls
+        hosts:
+          - admin-api.routing.company.com
+
+# Admin UI
+adminUI:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: routing-switch/admin-ui
+    tag: "1.0.0"
+  
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - host: admin.routing.company.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: admin-ui-tls
+        hosts:
+          - admin.routing.company.com
+
+# Prometheus monitoring
+prometheus:
+  enabled: true
+  server:
+    retention: 30d
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 4Gi
+      limits:
+        cpu: 2000m
+        memory: 8Gi
+    persistentVolume:
+      enabled: true
+      size: 100Gi
+  
+  alertmanager:
+    enabled: true
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+# Grafana dashboards
+grafana:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  
+  ingress:
+    enabled: true
+    hosts:
+      - grafana.routing.company.com
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.routing.company.com
+  
+  persistence:
+    enabled: true
+    size: 10Gi
+  
+  adminUser: admin
+  adminPassword: "changeme"
+
+# Secrets management
+secrets:
+  # Use external-secrets operator or Vault
+  provider: kubernetes  # Options: kubernetes, vault, external-secrets
+  vault:
+    address: ""
+    role: ""
+    path: ""
+
+# Network policies
+networkPolicy:
+  enabled: true
+  policyTypes:
+    - Ingress
+    - Egress
+
+# Security
+podSecurityPolicy:
+  enabled: true
+
+# Service mesh (optional)
+serviceMesh:
+  enabled: false
+  type: istio  # Options: istio, linkerd
+
+# Backup and disaster recovery
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retention: 14
+  destination: s3://backups/routing-switch

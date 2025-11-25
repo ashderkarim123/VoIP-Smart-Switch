@@ -1,0 +1,132 @@
+# Alert rules for Intelligent Call Routing
+
+groups:
+  - name: carrier_alerts
+    interval: 30s
+    rules:
+      # ASR drop alert
+      - alert: CarrierASRDrop
+        expr: carrier_asr < 0.30
+        for: 10m
+        labels:
+          severity: warning
+          component: carrier
+        annotations:
+          summary: "Carrier {{ $labels.carrier_name }} ASR dropped below 30%"
+          description: "Carrier {{ $labels.carrier_name }} (ID: {{ $labels.carrier_id }}) has ASR of {{ $value | humanizePercentage }}"
+
+      # High fail rate alert
+      - alert: CarrierHighFailRate
+        expr: carrier_fail_rate > 0.30
+        for: 5m
+        labels:
+          severity: critical
+          component: carrier
+        annotations:
+          summary: "Carrier {{ $labels.carrier_name }} high fail rate"
+          description: "Carrier {{ $labels.carrier_name }} has fail rate of {{ $value | humanizePercentage }} (threshold: 30%)"
+
+      # Circuit breaker opened
+      - alert: CarrierCircuitBreakerOpen
+        expr: carrier_circuit_breaker_state{state="open"} == 1
+        for: 1m
+        labels:
+          severity: warning
+          component: carrier
+        annotations:
+          summary: "Carrier {{ $labels.carrier_name }} circuit breaker opened"
+          description: "Circuit breaker opened for carrier {{ $labels.carrier_name }} due to high failure rate"
+
+      # No carriers available
+      - alert: NoCarriersAvailable
+        expr: count(carrier_enabled == 1) == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "No carriers available for routing"
+          description: "All carriers are disabled or unavailable"
+
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # Scoring worker down
+      - alert: ScoringWorkerDown
+        expr: up{job="scoring-worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: scoring-worker
+        annotations:
+          summary: "Scoring worker is down"
+          description: "Scoring worker has been down for more than 2 minutes"
+
+      # Admin API down
+      - alert: AdminAPIDown
+        expr: up{job="admin-api"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          component: admin-api
+        annotations:
+          summary: "Admin API is down"
+          description: "Admin API has been down for more than 2 minutes"
+
+      # Database connection issues
+      - alert: DatabaseConnectionErrors
+        expr: rate(mysql_connection_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Database connection errors detected"
+          description: "MySQL connection error rate: {{ $value | humanize }} errors/sec"
+
+      # Redis connection issues
+      - alert: RedisConnectionErrors
+        expr: rate(redis_connection_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          component: redis
+        annotations:
+          summary: "Redis connection errors detected"
+          description: "Redis connection error rate: {{ $value | humanize }} errors/sec"
+
+      # RabbitMQ queue backlog
+      - alert: RabbitMQQueueBacklog
+        expr: rabbitmq_queue_messages{queue="scoring_worker"} > 10000
+        for: 5m
+        labels:
+          severity: warning
+          component: rabbitmq
+        annotations:
+          summary: "RabbitMQ queue backlog growing"
+          description: "Scoring worker queue has {{ $value }} messages (threshold: 10000)"
+
+  - name: performance_alerts
+    interval: 30s
+    rules:
+      # Slow scoring worker
+      - alert: SlowScoringCycle
+        expr: scoring_cycle_duration_seconds > 10
+        for: 3m
+        labels:
+          severity: warning
+          component: scoring-worker
+        annotations:
+          summary: "Scoring cycle is slow"
+          description: "Scoring cycle taking {{ $value }} seconds (threshold: 10s)"
+
+      # High routing latency
+      - alert: HighRoutingLatency
+        expr: histogram_quantile(0.95, rate(routing_decision_duration_ms_bucket[5m])) > 100
+        for: 5m
+        labels:
+          severity: warning
+          component: kamailio
+        annotations:
+          summary: "High routing decision latency"
+          description: "P95 routing latency: {{ $value }}ms (threshold: 100ms)"

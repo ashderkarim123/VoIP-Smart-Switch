@@ -1,0 +1,50 @@
+# Intelligent Call Routing - Scoring Configuration
+
+scoring:
+  # Weights for score calculation (sum should be meaningful)
+  weights:
+    asr: 50        # Answer Seizure Ratio weight
+    acd: 30        # Average Call Duration weight
+    fail: 40       # Failure rate penalty weight
+    priority: 10   # Manual carrier priority weight
+  
+  # Time windows for metric aggregation
+  windows:
+    short_minutes: 5      # Short window: immediate reactions
+    medium_minutes: 60    # Medium window: stable decisions
+    long_minutes: 360     # Long window: trend analysis (6 hours)
+  
+  # Score blending: final_score = alpha * short + (1-alpha) * long
+  alpha_blend: 0.7
+  
+  # Normalization parameters
+  normalization:
+    acd_target_seconds: 120  # Target ACD for normalization (2 minutes)
+
+# Circuit breaker configuration
+circuit_breaker:
+  fail_threshold: 0.30           # Open circuit if fail rate exceeds this (30%)
+  fail_window_minutes: 5         # Time window to evaluate fail threshold
+  cooldown_minutes: 15           # Minutes before moving to half_open
+  half_open_test_calls: 5        # Successful calls needed to close circuit
+
+# Failover configuration
+failover:
+  max_retries: 2                 # Maximum per-call failover attempts
+  retry_sip_codes:               # SIP codes that trigger retry
+    - 408  # Request Timeout
+    - 480  # Temporarily Unavailable
+    - 503  # Service Unavailable
+    - 603  # Decline
+
+# Routing preferences (for future use)
+routing:
+  prefer_low_cost: false         # Prefer cheaper carriers
+  cost_quality_balance: 0.7      # 0.0 = all quality, 1.0 = all cost
+  geo_aware: false               # Enable geographic routing
+  
+# Monitoring
+monitoring:
+  enable_detailed_logging: false
+  log_all_routing_decisions: false
+  metrics_retention_hours: 168   # Keep Redis metrics for 7 days

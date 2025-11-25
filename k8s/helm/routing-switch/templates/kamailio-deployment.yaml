@@ -1,0 +1,109 @@
+{{- if .Values.kamailio.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "routing-switch.fullname" . }}-kamailio
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "routing-switch.labels" . | nindent 4 }}
+    app.kubernetes.io/component: kamailio
+spec:
+  replicas: {{ .Values.kamailio.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "routing-switch.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: kamailio
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/kamailio-configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "routing-switch.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: kamailio
+    spec:
+      serviceAccountName: {{ include "routing-switch.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: kamailio
+        image: "{{ .Values.kamailio.image.repository }}:{{ .Values.kamailio.image.tag }}"
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        ports:
+        - name: sip-udp
+          containerPort: 5060
+          protocol: UDP
+        - name: sip-tcp
+          containerPort: 5060
+          protocol: TCP
+        - name: sip-tls
+          containerPort: 5061
+          protocol: TCP
+        env:
+        - name: KAMAILIO_DB_HOST
+          value: {{ include "routing-switch.fullname" . }}-mysql
+        - name: KAMAILIO_DB_NAME
+          value: {{ .Values.mysql.auth.database }}
+        - name: KAMAILIO_DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "routing-switch.fullname" . }}-mysql
+              key: username
+        - name: KAMAILIO_DB_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "routing-switch.fullname" . }}-mysql
+              key: password
+        - name: RABBITMQ_HOST
+          value: {{ include "routing-switch.fullname" . }}-rabbitmq
+        - name: RABBITMQ_PORT
+          value: "5672"
+        - name: RABBITMQ_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "routing-switch.fullname" . }}-rabbitmq
+              key: username
+        - name: RABBITMQ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "routing-switch.fullname" . }}-rabbitmq
+              key: password
+        resources:
+          {{- toYaml .Values.kamailio.resources | nindent 10 }}
+        livenessProbe:
+          exec:
+            command:
+            - kamctl
+            - moni
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - kamctl
+            - moni
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/kamailio/kamailio.cfg
+          subPath: kamailio.cfg
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "routing-switch.fullname" . }}-kamailio
+      nodeSelector:
+        workload: voip
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/component: kamailio
+              topologyKey: kubernetes.io/hostname
+{{- end }}

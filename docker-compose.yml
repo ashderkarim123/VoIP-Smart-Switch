@@ -1,0 +1,322 @@
+version: '3.9'
+
+services:
+  # MySQL - Primary database for config, history, dispatcher
+  mysql:
+    image: mariadb:10.11
+    container_name: routing-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: routing
+      MYSQL_USER: routing
+      MYSQL_PASSWORD: routingpass123
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d:ro
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - routing-net
+
+  # Redis - Fast metric storage (minute buckets)
+  redis:
+    image: redis:7.2-alpine
+    container_name: routing-redis
+    command: redis-server --appendonly yes --maxmemory 2gb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - routing-net
+
+  # RabbitMQ - Event pipeline
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: routing-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: routing
+      RABBITMQ_DEFAULT_PASS: routingpass123
+      RABBITMQ_DEFAULT_VHOST: /
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - routing-net
+
+  # Kamailio - SIP routing engine
+  kamailio:
+    build:
+      context: ./docker/kamailio
+      dockerfile: Dockerfile
+    container_name: routing-kamailio
+    volumes:
+      - ./docker/kamailio/kamailio.cfg:/etc/kamailio/kamailio.cfg:ro
+      - ./docker/kamailio/kamctlrc:/etc/kamailio/kamctlrc:ro
+      - kamailio_logs:/var/log/kamailio
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5061:5061/tcp"
+    environment:
+      - KAMAILIO_DB_HOST=mysql
+      - KAMAILIO_DB_NAME=routing
+      - KAMAILIO_DB_USER=routing
+      - KAMAILIO_DB_PASS=routingpass123
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=routing
+      - RABBITMQ_PASS=routingpass123
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - routing-net
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+
+  # RTPEngine - Media proxy
+  rtpengine:
+    build:
+      context: ./docker/rtpengine
+      dockerfile: Dockerfile
+    container_name: routing-rtpengine
+    volumes:
+      - ./docker/rtpengine/rtpengine.conf:/etc/rtpengine/rtpengine.conf:ro
+    ports:
+      - "22222:22222/udp"
+      - "30000-30100:30000-30100/udp"
+    environment:
+      - LISTEN_NG=22222
+      - INTERFACE=eth0
+      - PORT_MIN=30000
+      - PORT_MAX=30100
+    networks:
+      - routing-net
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+
+  # Scoring Worker - Metric aggregation and carrier scoring
+  scoring-worker:
+    build:
+      context: ./scoring-worker
+      dockerfile: Dockerfile
+    container_name: routing-scoring-worker
+    volumes:
+      - ./scoring-worker:/app
+      - ./config:/config:ro
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=routing
+      - MYSQL_USER=routing
+      - MYSQL_PASSWORD=routingpass123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=routing
+      - RABBITMQ_PASS=routingpass123
+      - CONFIG_FILE=/config/scoring.yaml
+      - LOG_LEVEL=INFO
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - routing-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Admin API - RESTful API for carrier management
+  admin-api:
+    build:
+      context: ./admin-api
+      dockerfile: Dockerfile
+    container_name: routing-admin-api
+    volumes:
+      - ./admin-api:/app
+      - ./config:/config:ro
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=routing
+      - MYSQL_USER=routing
+      - MYSQL_PASSWORD=routingpass123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=change-me-in-production-use-vault
+      - LOG_LEVEL=INFO
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - routing-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Admin UI - React web interface
+  admin-ui:
+    build:
+      context: ./admin-ui
+      dockerfile: Dockerfile
+    container_name: routing-admin-ui
+    volumes:
+      - ./admin-ui:/app
+      - /app/node_modules
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - admin-api
+    networks:
+      - routing-net
+
+  # Prometheus - Metrics collection
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: routing-prometheus
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/alerts:/etc/prometheus/alerts:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    networks:
+      - routing-net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Grafana - Visualization and dashboards
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: routing-grafana
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=redis-datasource
+      - GF_SERVER_ROOT_URL=http://localhost:3001
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - routing-net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Mock Carrier - SIPp-based test carrier
+  mock-carrier-a:
+    build:
+      context: ./docker/mock-carrier
+      dockerfile: Dockerfile
+    container_name: routing-mock-carrier-a
+    environment:
+      - CARRIER_NAME=MockCarrierA
+      - SIP_PORT=5070
+      - ASR_RATE=0.65
+      - ACD_SECONDS=45
+      - FAIL_RATE=0.10
+    ports:
+      - "5070:5070/udp"
+    networks:
+      - routing-net
+
+  mock-carrier-b:
+    build:
+      context: ./docker/mock-carrier
+      dockerfile: Dockerfile
+    container_name: routing-mock-carrier-b
+    environment:
+      - CARRIER_NAME=MockCarrierB
+      - SIP_PORT=5071
+      - ASR_RATE=0.50
+      - ACD_SECONDS=60
+      - FAIL_RATE=0.20
+    ports:
+      - "5071:5071/udp"
+    networks:
+      - routing-net
+
+  mock-carrier-c:
+    build:
+      context: ./docker/mock-carrier
+      dockerfile: Dockerfile
+    container_name: routing-mock-carrier-c
+    environment:
+      - CARRIER_NAME=MockCarrierC
+      - SIP_PORT=5072
+      - ASR_RATE=0.75
+      - ACD_SECONDS=80
+      - FAIL_RATE=0.05
+    ports:
+      - "5072:5072/udp"
+    networks:
+      - routing-net
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+  kamailio_logs:
+
+networks:
+  routing-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

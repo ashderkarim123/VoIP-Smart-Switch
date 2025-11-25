@@ -1,0 +1,58 @@
+[mysqld]
+# Intelligent Call Routing - MySQL Configuration
+
+# Connection settings
+max_connections = 500
+max_connect_errors = 1000
+wait_timeout = 600
+interactive_timeout = 600
+
+# Buffer pool (adjust based on available RAM)
+innodb_buffer_pool_size = 2G
+innodb_buffer_pool_instances = 4
+innodb_log_file_size = 512M
+innodb_log_buffer_size = 16M
+innodb_flush_log_at_trx_commit = 2
+innodb_flush_method = O_DIRECT
+
+# Query cache (disabled in MySQL 8.0+, keep for MariaDB 10.x)
+query_cache_type = 0
+query_cache_size = 0
+
+# Temp tables
+tmp_table_size = 64M
+max_heap_table_size = 64M
+
+# Logging
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/slow-query.log
+long_query_time = 2
+log_queries_not_using_indexes = 0
+
+# Binary logging for replication
+server_id = 1
+log_bin = /var/log/mysql/mysql-bin.log
+binlog_format = ROW
+expire_logs_days = 7
+max_binlog_size = 100M
+
+# Replication (for primary-replica setup)
+# For replica, add:
+# read_only = 1
+# relay_log = /var/log/mysql/relay-bin.log
+
+# Character set
+character_set_server = utf8mb4
+collation_server = utf8mb4_unicode_ci
+
+# Performance
+innodb_io_capacity = 2000
+innodb_io_capacity_max = 4000
+innodb_read_io_threads = 4
+innodb_write_io_threads = 4
+
+[mysql]
+default_character_set = utf8mb4
+
+[client]
+default_character_set = utf8mb4

@@ -1,0 +1,20 @@
+# Kamailio control configuration
+
+# Database settings
+DBENGINE=MYSQL
+DBHOST=${KAMAILIO_DB_HOST:-mysql}
+DBNAME=${KAMAILIO_DB_NAME:-routing}
+DBRWUSER=${KAMAILIO_DB_USER:-routing}
+DBRWPW=${KAMAILIO_DB_PASS:-routingpass123}
+DBROUSER=${KAMAILIO_DB_USER:-routing}
+DBROPW=${KAMAILIO_DB_PASS:-routingpass123}
+DBROOTUSER="root"
+DBROOTPW="rootpass123"
+
+# SIP domain
+SIP_DOMAIN=routing.local
+
+# Additional settings
+INSTALL_EXTRA_TABLES=yes
+INSTALL_PRESENCE_TABLES=yes
+INSTALL_DBUID_TABLES=yes
